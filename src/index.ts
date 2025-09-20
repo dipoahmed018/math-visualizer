@@ -24,51 +24,53 @@ function main() {
 
 	}
 
-	const vertices = new Float32Array([
-		0, 0, 0,
-		0, 1, 0,
-		1, 0, 0,
-		1, 1, 0,
+	const vertices = (function createCircle(radius, verticesCount) {
+		if (verticesCount < 3) {
+			throw new Error('Vertices count must be greater than 2');
+		}
+		const vertices: Float32Array = new Float32Array(verticesCount * verticesCount);
 
-		0, 0, 1,
-		0, 1, 1,
-		1, 0, 1,
-		1, 1, 1,
-	]);
+		const gap = Math.PI * 2 / verticesCount;
 
-	const indices = [
-		// front side
-		0, 3, 1,
-		0, 2, 3,
+		for (let r = 0; r < Math.PI; r += gap) {
+			const gapY = Math.sin(r) * 2 / verticesCount;
+			for (let i = 0; i < verticesCount; i++) {
 
-		// back side
-		4, 7, 5,
-		4, 6, 7,
+				let x1 = Math.cos(r) * radius;
+				let x2 = Math.cos(r) * radius * 2;
 
-		// left side
-		0, 4, 1,
-		4, 5, 1,
+				let z1 = Math.sin(r) * radius;
+				let z2 = Math.sin(r) * 2;
 
-		// right side
-		2, 6, 3,
-		7, 3, 6,
+				let y1 = Math.sin(r) - gapY * r;
+				let y2 = Math.sin(r) - gapY * r * -1;
 
-		// top side
-		1, 5, 7,
-		1, 7, 3,
+				const startIndex = i * 6;
+				vertices[startIndex] = x1;
+				vertices[startIndex + 2] = y1
+				vertices[startIndex + 1] = z1;
 
-		// bottom side
-		0, 4, 6,
-		2, 0, 6
-	]
+				vertices[startIndex + 3] = x2;
+				vertices[startIndex + 5] = y2;
+				vertices[startIndex + 4] = z2;
+			}
+		}
+
+
+		return vertices;
+	})(1, 100);
+
+	console.log(vertices)
 
 	const geometry = new THREE.BufferGeometry();
 	geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
-	geometry.setIndex(indices);
-	const material = new THREE.MeshBasicMaterial({ color: 0x00ff00, wireframe: false });
-	const mesh = new THREE.Mesh(geometry, material);
 
-	scene.add(mesh);
+
+	const material = new THREE.PointsMaterial({ color: 0x00ff00, size: 0.5 });
+	// const mesh = new THREE.Mesh(geometry, material);
+	const points = new THREE.Points(geometry, material)
+
+	scene.add(points);
 
 	function resizeRendererToDisplaySize(renderer) {
 
@@ -85,7 +87,7 @@ function main() {
 	function render(time) {
 
 		time *= 0.001;
-		mesh.rotation.x = time * 3;
+		// mesh.rotation.x = time * 3;
 
 		if (resizeRendererToDisplaySize(renderer)) {
 
