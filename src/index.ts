@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 function main() {
 
 	const canvas = document.querySelector('#c') as HTMLCanvasElement;
 	const renderer = new THREE.WebGLRenderer({ antialias: true, canvas });
+	const gridHelper = new THREE.GridHelper(4, 4);
 
 	const fov = 75;
 	const aspect = 2; // the canvas default
@@ -11,8 +13,12 @@ function main() {
 	const far = 100;
 	const camera = new THREE.PerspectiveCamera(fov, aspect, near, far);
 	camera.position.z = 5;
+	const controls = new OrbitControls(camera, renderer.domElement);
+	controls.enableDamping = true; // smooth motion
+	controls.dampingFactor = 0.05;
 
 	const scene = new THREE.Scene();
+	scene.add(gridHelper);
 
 	{
 
@@ -24,53 +30,53 @@ function main() {
 
 	}
 
-	const vertices = (function createCircle(radius, verticesCount) {
+	const [vertices, sides] = (function createCircle(radius, verticesCount) {
 		if (verticesCount < 3) {
 			throw new Error('Vertices count must be greater than 2');
 		}
-		const vertices: Float32Array = new Float32Array(verticesCount * verticesCount);
 
-		const gap = Math.PI * 2 / verticesCount;
+		const rowGaps = Array.from({ length: verticesCount }, (_, i) => i * Math.PI * 2 / (verticesCount - 1));
+		const colGaps = Array.from({ length: verticesCount }, (_, i) => i * Math.PI / (verticesCount - 1));
+		const vertices: Float32Array = new Float32Array(verticesCount * verticesCount * 3);
 
-		for (let r = 0; r < Math.PI; r += gap) {
-			const gapY = Math.sin(r) * 2 / verticesCount;
-			for (let i = 0; i < verticesCount; i++) {
+		
+		rowGaps.forEach((rgap, i) => {
+			colGaps.forEach((cgap, j) => {
+				const startIndex = verticesCount * i * 3 + j * 3;
+				vertices[startIndex] = Math.cos(cgap) * radius;
+				vertices[startIndex + 1] = Math.sin(rgap) * Math.sin(cgap) * radius;
+				vertices[startIndex + 2] = Math.sin(cgap) * Math.cos(rgap) * radius;
+			})
+		})
 
-				let x1 = Math.cos(r) * radius;
-				let x2 = Math.cos(r) * radius * 2;
+		const sides = new Uint16Array([0, 15, 1])
+		// for (let i = 0; i < verticesCount - 1; i++) {
+		// 	for (let j = 0; j < verticesCount - 1; j++) {
+		// 		if(j == 0) {
 
-				let z1 = Math.sin(r) * radius;
-				let z2 = Math.sin(r) * 2;
+		// 		} else if(j == verticesCount - 1) {
 
-				let y1 = Math.sin(r) - gapY * r;
-				let y2 = Math.sin(r) - gapY * r * -1;
-
-				const startIndex = i * 6;
-				vertices[startIndex] = x1;
-				vertices[startIndex + 2] = y1
-				vertices[startIndex + 1] = z1;
-
-				vertices[startIndex + 3] = x2;
-				vertices[startIndex + 5] = y2;
-				vertices[startIndex + 4] = z2;
-			}
-		}
+		// 		}
+		// 	}
+		// }
 
 
-		return vertices;
-	})(1, 100);
+		return [vertices, sides];
+	})(1, 14);
 
-	console.log(vertices)
 
 	const geometry = new THREE.BufferGeometry();
 	geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
+	geometry.setIndex(new THREE.BufferAttribute(sides, 1))
 
 
-	const material = new THREE.PointsMaterial({ color: 0x00ff00, size: 0.5 });
-	// const mesh = new THREE.Mesh(geometry, material);
-	const points = new THREE.Points(geometry, material)
+	const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: 0x00ff00 }))
+	const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: 0x00ff00 }))
+	// const points = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0x00ff00, size: 0.05 }))
 
-	scene.add(points);
+	// scene.add(points);
+	scene.add(line)
+	scene.add(mesh)
 
 	function resizeRendererToDisplaySize(renderer) {
 
@@ -109,6 +115,7 @@ function main() {
 
 		// });
 
+		controls.update();
 		renderer.render(scene, camera);
 
 		requestAnimationFrame(render);
